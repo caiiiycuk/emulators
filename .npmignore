@@ -23,6 +23,7 @@ dev.js
 /dist/test-artifacts
 /.opencode
 /openspec
+/adr
 /talks
 /sockdrive
 /scripts
