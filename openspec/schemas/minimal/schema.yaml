@@ -1,7 +1,8 @@
-name: compact
-version: 1
+name: minimal
+version: 2
 description: Minimal spec-driven workflow - proposal → specs → tasks
 artifacts:
+  # shared:begin - identical in schemas/adr and schemas/minimal; test.sh compares them
   - id: proposal
     generates: proposal.md
     description: Why the change is needed and what it touches
@@ -11,6 +12,12 @@ artifacts:
       State each fact once. No introductions, summaries, or generic advice.
       Imperative sentences; name the condition and the action - no "usually",
       "if needed", "etc.". One term per concept, kept across all artifacts.
+
+      First, when the project has a top-level `adr/` directory, read every file in
+      it. An ADR is in force unless another ADR names it in its `Supersedes` field.
+      No artifact of this change contradicts an in-force ADR. Never create or edit
+      a file in `adr/` outside an `adr` artifact. Without `adr/`, no ADR constrains the
+      change.
 
       Sections (`## Why` and `## What Changes` are required by `openspec validate`;
       Why must be 50-1000 characters):
@@ -25,6 +32,13 @@ artifacts:
         Run `openspec list --specs` first and reuse an existing path over a
         near-duplicate name; read a related spec in full with
         `openspec show "<spec-id>" --type spec` before deciding it is unaffected.
+      - **Decisions for the user**: only choices the user must make - what users
+        see, scope, cost, data loss, security posture - each with a recommended
+        answer. Decide implementation choices yourself. When
+        `openspec status --change <name>` lists no `adr` artifact and the change
+        contradicts an in-force ADR or makes a long-term architectural decision,
+        name that ADR or decision here and recommend recreating the change with
+        `openspec new change <name> --schema adr`. Omit the section when it is empty.
       - **Out of scope**: what this change leaves untouched that a reader would
         expect in it. Omit the section when nothing needs excluding.
 
@@ -52,7 +66,7 @@ artifacts:
       - Deltas sit under `## ADDED Requirements`, `## MODIFIED Requirements`,
         `## REMOVED Requirements`, `## RENAMED Requirements`.
       - A requirement is `### Requirement: <name>`, then one observable behavior
-        stated with SHALL or MUST in at most 500 characters. Split a requirement
+        stated with SHALL or MUST in at most 500 characters. Split a new requirement
         that covers several behaviors.
       - Every requirement has at least one `#### Scenario: <name>` (exactly 4
         hashtags) with `- **WHEN** ...` and `- **THEN** ...` bullets. Cover distinct
@@ -61,9 +75,16 @@ artifacts:
         characters. A delta for an existing capability has no Purpose section.
       - MODIFIED: copy the entire existing requirement block from
         `openspec/specs/<capability-path>/spec.md` and edit it; a partial block
-        deletes the omitted text at archive. A new behavior that leaves existing
-        requirements intact is ADDED, not MODIFIED.
+        deletes the omitted text at archive. Never split, trim, or rewrite existing
+        text only to meet the 500-character limit. Keep the name of every existing
+        scenario: `openspec validate` rejects a block that drops or renames one; to
+        drop or rename a scenario, REMOVE the requirement and ADD a new one. A new
+        behavior that leaves existing requirements intact is ADDED, not MODIFIED.
       - REMOVED: include **Reason** and **Migration**.
+      - RENAMED: a name change only, written as the pair
+        ``- FROM: `### Requirement: <old name>` `` and
+        ``- TO: `### Requirement: <new name>` ``. A requirement that also changes
+        behavior is additionally listed under MODIFIED with the new name.
     requires:
       - proposal
 
@@ -75,12 +96,19 @@ artifacts:
       Write tasks.md: the implementation checklist.
 
       - Group tasks under `## 1. <group>` headings. A task is
-        `- [ ] 1.1 <result>, verified by <test, command, or observable behavior>`.
+        `- [ ] 1.1 <result>, verified by <what proves it>`.
         Apply parses this checkbox format; a line without a checkbox is not tracked.
+      - Verify by naming the requirement or scenario the task proves; name a
+        command or an observable behavior only when no requirement covers the
+        result. Do not list test inputs, test cases, or file names.
       - One checkbox per independently verifiable result, ordered by dependency.
+        Aim for about 10 tasks: merge tasks one person does in one sitting.
         Do not restate requirements or list routine coding steps.
       - Each group lands the tests and docs its own work calls for; never collect
         them into a final group.
+      - When the change has design.md, tasks implement its decisions. No task
+        contradicts an in-force ADR.
+  # shared:end
     requires:
       - specs
 

@@ -1,0 +1,222 @@
+name: adr
+version: 1
+description: Spec-driven workflow with decision records - proposal → specs, design → adr → tasks
+artifacts:
+  # shared:begin - identical in schemas/adr and schemas/minimal; test.sh compares them
+  - id: proposal
+    generates: proposal.md
+    description: Why the change is needed and what it touches
+    template: proposal.md
+    instruction: |
+      Write proposal.md. Target 150 words; go longer only when completeness requires it.
+      State each fact once. No introductions, summaries, or generic advice.
+      Imperative sentences; name the condition and the action - no "usually",
+      "if needed", "etc.". One term per concept, kept across all artifacts.
+
+      First, when the project has a top-level `adr/` directory, read every file in
+      it. An ADR is in force unless another ADR names it in its `Supersedes` field.
+      No artifact of this change contradicts an in-force ADR. Never create or edit
+      a file in `adr/` outside an `adr` artifact. Without `adr/`, no ADR constrains the
+      change.
+
+      Sections (`## Why` and `## What Changes` are required by `openspec validate`;
+      Why must be 50-1000 characters):
+      - **Why**: the problem, 1-2 sentences.
+      - **What Changes**: bullets. Mark breaking changes **BREAKING**. A non-obvious
+        technical decision is one bullet: the decision and its reason.
+      - **Capabilities**: the specs this change creates or modifies.
+        - New: `<kebab-case-path>`, one line on the behavior it owns. Each becomes
+          `specs/<path>/spec.md`. Name a durable system behavior, not this change's work.
+        - Modified: the exact existing path under `openspec/specs/`. List only
+          requirement-level behavior changes, not implementation details.
+        Run `openspec list --specs` first and reuse an existing path over a
+        near-duplicate name; read a related spec in full with
+        `openspec show "<spec-id>" --type spec` before deciding it is unaffected.
+      - **Decisions for the user**: only choices the user must make - what users
+        see, scope, cost, data loss, security posture - each with a recommended
+        answer. Decide implementation choices yourself. When
+        `openspec status --change <name>` lists no `adr` artifact and the change
+        contradicts an in-force ADR or makes a long-term architectural decision,
+        name that ADR or decision here and recommend recreating the change with
+        `openspec new change <name> --schema adr`. Omit the section when it is empty.
+      - **Out of scope**: what this change leaves untouched that a reader would
+        expect in it. Omit the section when nothing needs excluding.
+
+      A change with no capabilities (refactor, tooling, docs) sets `skip_specs: true`
+      in its `.openspec.yaml`; `openspec validate` rejects a zero-delta change without
+      it. Never invent a requirement to pass validation.
+    requires: []
+
+  - id: specs
+    generates: "specs/**/*.md"
+    description: Requirement deltas for each capability in the proposal
+    template: spec.md
+    instruction: |
+      Write one delta file per capability in the proposal at
+      `specs/<capability-path>/spec.md`. Write each file as soon as it is drafted;
+      keep existing files unless asked to rewrite them.
+
+      A spec is a behavior contract: observable behavior, inputs, outputs, error
+      conditions. No class or function names, no library choices, no implementation
+      steps - if the implementation can change without changing visible behavior,
+      it does not belong in the spec. Use the proposal's terms; a vague condition
+      ("usually", "if needed") becomes an explicit scenario or is dropped.
+
+      Format, enforced by `openspec validate`:
+      - Deltas sit under `## ADDED Requirements`, `## MODIFIED Requirements`,
+        `## REMOVED Requirements`, `## RENAMED Requirements`.
+      - A requirement is `### Requirement: <name>`, then one observable behavior
+        stated with SHALL or MUST in at most 500 characters. Split a new requirement
+        that covers several behaviors.
+      - Every requirement has at least one `#### Scenario: <name>` (exactly 4
+        hashtags) with `- **WHEN** ...` and `- **THEN** ...` bullets. Cover distinct
+        outcomes; drop equivalent scenarios.
+      - New capability only: the file opens with `## Purpose` - one sentence of 50+
+        characters. A delta for an existing capability has no Purpose section.
+      - MODIFIED: copy the entire existing requirement block from
+        `openspec/specs/<capability-path>/spec.md` and edit it; a partial block
+        deletes the omitted text at archive. Never split, trim, or rewrite existing
+        text only to meet the 500-character limit. Keep the name of every existing
+        scenario: `openspec validate` rejects a block that drops or renames one; to
+        drop or rename a scenario, REMOVE the requirement and ADD a new one. A new
+        behavior that leaves existing requirements intact is ADDED, not MODIFIED.
+      - REMOVED: include **Reason** and **Migration**.
+      - RENAMED: a name change only, written as the pair
+        ``- FROM: `### Requirement: <old name>` `` and
+        ``- TO: `### Requirement: <new name>` ``. A requirement that also changes
+        behavior is additionally listed under MODIFIED with the new name.
+    requires:
+      - proposal
+
+  - id: tasks
+    generates: tasks.md
+    description: Implementation checklist
+    template: tasks.md
+    instruction: |
+      Write tasks.md: the implementation checklist.
+
+      - Group tasks under `## 1. <group>` headings. A task is
+        `- [ ] 1.1 <result>, verified by <what proves it>`.
+        Apply parses this checkbox format; a line without a checkbox is not tracked.
+      - Verify by naming the requirement or scenario the task proves; name a
+        command or an observable behavior only when no requirement covers the
+        result. Do not list test inputs, test cases, or file names.
+      - One checkbox per independently verifiable result, ordered by dependency.
+        Aim for about 10 tasks: merge tasks one person does in one sitting.
+        Do not restate requirements or list routine coding steps.
+      - Each group lands the tests and docs its own work calls for; never collect
+        them into a final group.
+      - When the change has design.md, tasks implement its decisions. No task
+        contradicts an in-force ADR.
+  # shared:end
+    requires:
+      - specs
+      - adr
+
+  # design and adr are adapted from intent-driven-dev/openspec-schemas, see NOTICE.md
+  - id: design
+    generates: design.md
+    description: How the change is implemented and why
+    template: design.md
+    instruction: |
+      Write design.md: HOW the change is implemented. Explain the why behind each
+      technical decision; focus on architecture and approach, not line-by-line
+      implementation. Reference the proposal for motivation and specs for
+      requirements; do not restate them.
+
+      Go into detail when any of these apply, otherwise keep each section to one
+      or two sentences:
+      - Cross-cutting change (several services or modules) or a new architectural
+        pattern
+      - New external dependency or a significant data model change
+      - Security, performance, or migration complexity
+      - Ambiguity that needs a technical decision before coding
+
+      Prior decisions: before writing, list every file in the project's top-level
+      `adr/` directory. Build the supersession graph from each ADR's `Supersedes`
+      field - an ADR is no longer in force when a later ADR's `Supersedes` points
+      at it. Only in-force ADRs constrain this design; superseded ADRs are
+      historical context and MUST NOT be treated as live commitments. New design
+      choices MUST be coherent with the in-force set. When an in-force ADR needs
+      revisiting, do not propose modifying it: flag it under Open Questions and
+      let the adr artifact record a new superseding ADR.
+
+      Sections:
+      - **Context**: background, current state, constraints
+      - **Goals / Non-Goals**: what this design achieves and what it excludes
+      - **Decisions**: key technical choices with rationale (why X over Y) and the
+        alternatives considered for each
+      - **Risks / Trade-offs**: known limitations, things that can go wrong.
+        Format: [Risk] → Mitigation
+      - **Migration Plan**: steps to deploy and the rollback strategy. Omit the
+        section when nothing migrates.
+      - **Open Questions**: unresolved decisions, including every in-force ADR
+        this design suggests revisiting. Omit the section when it is empty.
+    requires:
+      - proposal
+
+  - id: adr
+    generates: adr.md
+    description: ADR review of this change with references to the project's ADR files
+    template: adr.md
+    instruction: |
+      Complete the ADR review of this change by writing
+      `openspec/changes/<change>/adr.md`: a concise review manifest and the
+      completion marker of the adr artifact. Existing files under `adr/` are
+      decision history and context; they do not complete the review of a new change.
+
+      Durable Architecture Decision Records live in the project's top-level `adr/`
+      directory, beside `openspec/`, and persist across changes. Create `adr/`
+      when the first ADR needs it. Do not duplicate ADR content in the manifest.
+
+      IRON RULE - an accepted ADR is immutable. You MUST NOT edit a prior ADR file
+      (not its status, not its body, not its date). To change an accepted decision,
+      record a NEW ADR whose status is `accepted, supersedes ADR-NNNN` and whose
+      `Supersedes` field names the prior one. Readers derive what is in force by
+      walking `Supersedes` links; the prior ADR stays frozen as history.
+
+      Process:
+      1. Read every ADR in `adr/`. Build the supersession graph from the
+         `Supersedes` fields. Note the highest sequence number in use. List the
+         in-force ADRs you reviewed in the manifest.
+      2. Re-read design.md. A decision qualifies for an ADR when ALL hold:
+         - it is a long-term architectural commitment (pattern, technology,
+           boundary, contract), not a tactical implementation detail;
+         - it affects future changes beyond this one;
+         - no in-force ADR captures it, or it intentionally diverges from one
+           (then the new ADR supersedes the prior).
+      3. For each qualifying decision create a NEW file
+         `adr/NNNN-kebab-title.md` (example: `adr/0042-use-postgres-for-catalog.md`),
+         NNNN being a 4-digit number one greater than the highest existing. The
+         sequence is monotonic across the project and never reused. Reference every
+         new file from the manifest. File format:
+
+             # ADR-NNNN: <title>
+
+             - Status: accepted
+             - Date: YYYY-MM-DD
+             - Supersedes: ADR-NNNN
+
+             ## Context
+             <the forces at play; for a superseding ADR, why the prior decision is revisited>
+
+             ## Decision
+             <the decision, in one to three sentences>
+
+             ## Consequences
+             <what becomes easier, what becomes harder, what future changes must respect>
+
+         Write `Status: accepted, supersedes ADR-NNNN` and the `Supersedes` line
+         only when the ADR replaces a prior one; otherwise omit the `Supersedes` line.
+      4. When nothing qualifies, do not invent an ADR. The manifest then states:
+         the review is complete, the in-force ADRs reviewed (or "none"), and that
+         the change introduces no durable architectural decision.
+    requires:
+      - design
+
+apply:
+  requires: [tasks]
+  tracks: tasks.md
+  instruction: |
+    Work through unchecked tasks in order and mark each done as you finish it.
+    Stop and ask when blocked.

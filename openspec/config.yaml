@@ -1,4 +1,4 @@
-schema: compact
+schema: minimal
 
 # Project context (optional)
 # This is shown to AI when creating artifacts.

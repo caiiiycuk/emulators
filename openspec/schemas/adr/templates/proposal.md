@@ -12,4 +12,7 @@
 ### Modified
 - `<existing-path>`: <!-- what requirement changes -->
 
+## Decisions for the user
+<!-- choices only the user can make, each with a recommended answer; delete this section when empty -->
+
 ## Out of scope
